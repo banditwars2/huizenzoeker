@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 0; }
+  .panel h2 { font-size: 15px; margin: 8px 16px 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 7px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+  td.when { white-space: nowrap; color: var(--muted); width: 1%; }
+  .k { font-weight: 600; white-space: nowrap; }
+  .k.new { color: var(--accent); } .k.price_down { color: var(--good); } .k.price_up, .k.offline { color: var(--warn); }
+  @media (max-width: 700px) {
+    td { padding: 8px 10px; font-size: 13px; }
+    .panel h2 { margin: 8px 10px 6px; }
+    .cols { gap: 12px; }
+  }
+</style>
+{% endblock %}
+{% block main %}
+<div class="cols">
+  <section class="panel">
+    <h2>Laatste wijzigingen</h2>
+    <table>
+    {% for e in events %}
+      <tr>
+        <td class="when">{{ e.at|local }}</td>
+        <td class="k {{ e.kind }}">
+          {% if e.kind == 'new' %}Nieuw
+          {% elif e.kind == 'price_down' %}Prijs ↓
+          {% elif e.kind == 'price_up' %}Prijs ↑
+          {% elif e.kind == 'status' %}Status
+          {% elif e.kind == 'offline' %}{{ 'Verkocht' if e.gone_reason == 'sold' else 'Van Funda af' }}
+          {% elif e.kind == 'back' %}Terug{% endif %}
+        </td>
+        <td>
+          {% if e.favorite %}★ {% endif %}<a href="{{ e.url }}" target="_blank" rel="noopener">{{ e.title }}</a>, {{ e.city }}
+          <span class="muted">·
+          {% if e.kind in ('price_down', 'price_up') %}{{ (e.old_value|int)|euro }} → {{ (e.new_value|int)|euro }}
+          {% elif e.kind == 'status' %}{{ STATUS_NL.get(e.old_value, e.old_value) }} → {{ STATUS_NL.get(e.new_value, e.new_value) }}
+          {% elif e.kind == 'offline' and e.sold_date %}verkocht op {{ e.sold_date }} · laatste vraagprijs {{ e.price|euro }}
+          {% else %}{{ e.price|euro }}{% if e.bedrooms %} · {{ e.bedrooms }} slpk{% endif %}{% if e.living_area %} · {{ e.living_area }} m²{% endif %}{% endif %}
+          </span>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td class="muted">Nog geen wijzigingen.</td></tr>
+    {% endfor %}
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Runs</h2>
+    <table>
+    {% for r in runs %}
+      <tr>
+        <td class="when">{{ r.started_at|local }}</td>
+        <td>
+          <span class="muted">{{ 'volledig' if r.kind == 'full' else 'snel' }}</span>
+          {% if r.ok == 1 %}✓ {{ r.found }} gevonden, {{ r.new }} nieuw
+          {% elif r.ok == 0 %}<span style="color:var(--warn)">✗ {{ r.error }}</span>
+          {% else %}bezig…{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </table>
+    <p class="muted" style="margin: 10px 16px; font-size: 13px;">
+      {% if status.next %}Volgende run rond {{ status.next|local }}.<br>{% endif %}
+      Meldingen via: {{ status.channels|join(' en ') if status.channels else 'niets ingesteld' }}
+      <br>VvE-gegevens: {{ vve.checked }} van {{ vve.total }} woningen bekeken ({{ vve.vve }} met VvE){% if vve.checked < vve.total %} · wordt per run aangevuld{% endif %}
+      <br>Fietstijden: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">routing.openstreetmap.de</a>, kaartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bijdragers</a> (<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">fout in de kaart melden</a>)
+      <br>OV-tijden: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">databronnen</a>){% if not ov_on %} · uit: zet TRANSITOUS_CONTACT in .env{% endif %}
+      {% if vve.gone_pending %}<br>Verdwenen woningen nog te controleren (verkocht of niet): {{ vve.gone_pending }}{% endif %}
+    </p>
+    {% if status.channels %}
+    <p style="margin: 0 16px 12px;"><button onclick="testMsg(this)">Testbericht sturen</button></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function testMsg(btn) {
+  btn.disabled = true;
+  const r = await fetch('/api/testbericht', {method: 'POST'});
+  const j = await r.json();
+  btn.textContent = r.ok ? '✓ ' + j.message : (j.detail || 'Mislukt');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,11 @@
+services:
+  huizenzoeker:
+    build: .
+    image: huizenzoeker:latest
+    container_name: huizenzoeker
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8090:8000"        # poort op de NAS: pas 8090 aan als die al bezet is
+    volumes:
+      - ./data:/data

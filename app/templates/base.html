@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5f4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Huizen">
+<title>Huizenzoeker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e4e2dc;
+    --accent: #1f5f4a; --accent-ink: #fff; --warn: #b5541c; --good: #2f7d4f; --star: #d4a017;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141513; --panel: #1d1f1c; --ink: #ecebe6; --muted: #9a9890; --line: #2e302c;
+            --accent: #5fb393; --accent-ink: #0d1a14; --warn: #e48a52; --good: #6cc48f; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif; }
+  a { color: inherit; }
+  header { position: sticky; top: 0; z-index: 1001; background: var(--panel); border-bottom: 1px solid var(--line);
+           padding-top: env(safe-area-inset-top); }
+  .bar { max-width: 1400px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 18px; text-decoration: none; white-space: nowrap; }
+  nav a { text-decoration: none; color: var(--muted); margin-right: 14px; white-space: nowrap; }
+  nav a.on { color: var(--ink); font-weight: 600; }
+  .meta { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .meta .err { color: var(--warn); }
+  .refresh { white-space: nowrap; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+                 border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .muted { color: var(--muted); }
+
+  /* ---- telefoon ---- */
+  @media (max-width: 700px) {
+    .bar { padding: 8px 12px 0; gap: 6px 12px; }
+    .brand { order: 1; font-size: 17px; }
+    .refresh { order: 2; margin-left: auto; padding: 8px 12px; }
+    .refresh .lbl { display: none; }
+    nav { order: 3; width: 100%; display: flex; overflow-x: auto; scrollbar-width: none;
+          border-top: 1px solid var(--line); margin: 0 -12px; padding: 0 12px; width: calc(100% + 24px); }
+    nav::-webkit-scrollbar { display: none; }
+    nav a { padding: 10px 0; margin-right: 22px; font-size: 15px; }
+    nav a.on { box-shadow: inset 0 -2px 0 var(--accent); }
+    .meta { order: 4; width: 100%; margin: 0; gap: 4px 10px; font-size: 12px; padding-bottom: 6px; }
+    .meta:empty { display: none; }
+    #search-desc { display: none; }
+    main { padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    /* iOS zoomt in op velden met een lettergrootte onder 16px */
+    input, select, textarea { font-size: 16px !important; }
+  }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="/">🏡 Huizenzoeker</a>
+    <nav>
+      <a href="/" class="{{ 'on' if page == 'woningen' }}">Woningen</a>
+      <a href="/kaart" class="{{ 'on' if page == 'kaart' }}">Kaart</a>
+      <a href="/wijzigingen" class="{{ 'on' if page == 'wijzigingen' }}">Wijzigingen</a>
+      <a href="/zoekopdracht" class="{{ 'on' if page == 'zoekopdracht' }}">Zoekopdracht</a>
+    </nav>
+    <div class="meta">
+      <a href="/zoekopdracht" id="search-desc" style="text-decoration:none" title="Zoekopdracht aanpassen">{{ status.search }}</a>
+      {% if status.area_pending %}<span title="Je hebt de zoekopdracht gewijzigd. De lijst en kaart laten tot de volgende volledige run nog de oude resultaten zien.">🔄 zoekopdracht gewijzigd · wordt bij de volgende run bijgewerkt</span>{% endif %}
+      {% if status.blocked_until %}
+        <span class="err" title="Funda weigert tijdelijk verzoeken van dit IP-adres. De app wacht vanzelf.">⏸ Funda blokkeert tijdelijk · volgende poging {{ status.blocked_until|local }}</span>
+      {% elif status.last %}
+        {% if status.last.ok == 0 %}
+          <span class="err" title="{{ status.last.error }}">⚠ laatste run mislukt {{ status.last.finished_at|ago }}</span>
+        {% elif status.last.finished_at %}
+          <span>bijgewerkt {{ status.last.finished_at|ago }}</span>
+        {% else %}
+          <span>bezig met ophalen…</span>
+        {% endif %}
+      {% else %}
+        <span>nog niet opgehaald</span>
+      {% endif %}
+    </div>
+    <button class="refresh" onclick="refreshNow(this)" title="Nu ophalen">↻<span class="lbl"> Nu ophalen</span></button>
+  </div>
+</header>
+<main>{% block main %}{% endblock %}</main>
+<script>
+async function refreshNow(btn) {
+  btn.disabled = true; btn.textContent = 'Bezig…';
+  const r = await fetch('/api/verversen', {method: 'POST'});
+  const j = await r.json();
+  let msg = document.getElementById('refresh-msg');
+  if (!msg) { msg = document.createElement('span'); msg.id = 'refresh-msg'; document.querySelector('.meta').appendChild(msg); }
+  msg.textContent = (j.ok ? '✓ ' : '⏸ ') + j.message;
+  if (!j.ok) { btn.disabled = false; btn.innerHTML = '↻<span class="lbl"> Nu ophalen</span>'; return; }
+  btn.textContent = '✓';
+  setTimeout(() => location.reload(), 60000);
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

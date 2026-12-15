@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+  .wrap { max-width: 760px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; }
+  .panel h2 { font-size: 16px; margin: 0 0 4px; }
+  .panel p.help { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.f { min-width: 0; }
+  label.f input, label.f select { min-width: 0; width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+                                  border-radius: 8px; padding: 8px 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; min-height: 34px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--accent-ink);
+          border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 14px; }
+  .chip button { border: 0; background: rgba(0,0,0,.18); color: inherit; border-radius: 999px; width: 22px; height: 22px;
+                 padding: 0; line-height: 22px; cursor: pointer; }
+  .chip.bad { background: var(--warn); }
+  .addrow { display: flex; gap: 8px; }
+  .addrow input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .suggest button { font-size: 13px; padding: 3px 10px; border-radius: 999px; }
+  .radius { display: flex; flex-wrap: wrap; gap: 6px; }
+  .radius label { cursor: pointer; }
+  .radius input { display: none; }
+  .radius span { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+  .radius input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .checks { display: flex; gap: 18px; padding-top: 4px; }
+  .checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .msg { margin-top: 12px; font-size: 14px; }
+  .msg.err { color: var(--warn); } .msg.ok { color: var(--good); }
+  .preview { font-size: 14px; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--line); margin-top: 14px; }
+  .warn { color: var(--warn); font-size: 13px; margin-top: 6px; }
+
+  /* ---- telefoon ---- */
+  @media (max-width: 700px) {
+    .panel { padding: 16px; margin-bottom: 12px; }
+    .suggest button { font-size: 14px; padding: 7px 12px; }
+    .radius span { padding: 8px 12px; }
+    .chip { padding: 6px 8px 6px 14px; font-size: 15px; }
+    .chip button { width: 26px; height: 26px; line-height: 26px; }
+    .checks { flex-direction: column; gap: 10px; }
+    .checks label input { width: 20px; height: 20px; }
+    .actions button.primary { width: 100%; padding: 12px; font-size: 16px; }
+    h1 { font-size: 20px !important; }
+  }
+</style>
+{% endblock %}
+{% block main %}
+<div class="wrap">
+  <h1 style="font-size:22px; margin: 4px 0 16px;">Zoekopdracht</h1>
+
+  <section class="panel">
+    <h2>Waar</h2>
+    <p class="help">Plaatsen (of gemeenten) zoals op Funda. Met een straal wordt rond elke plaats gezocht.</p>
+    <div class="chips" id="chips"></div>
+    {% if unknown %}
+      <div class="warn">⚠ Funda kende bij de laatste run deze plaats(en) niet: <b>{{ unknown|join(', ') }}</b>. Controleer de spelling (gebruik streepjes, bijv. <i>de-bilt</i>).</div>
+    {% endif %}
+    <div class="addrow">
+      <input id="newloc" placeholder="Plaats toevoegen, bijv. Zeist" onkeydown="if(event.key==='Enter'){event.preventDefault();addLoc()}">
+      <button type="button" onclick="addLoc()">Toevoegen</button>
+    </div>
+    <div class="suggest">
+      <span class="muted" style="font-size:13px; align-self:center">Snel toevoegen:</span>
+      {% for p in quick_places %}
+        <button type="button" onclick="addLoc('{{ p }}')">+ {{ p }}</button>
+      {% endfor %}
+    </div>
+    <div style="margin-top:16px">
+      <div class="muted" style="font-size:13px; margin-bottom:6px">Straal rond elke plaats</div>
+      <div class="radius">
+        {% for r in radii %}
+          <label><input type="radio" name="radius" value="{{ r }}" {{ 'checked' if (s.radius_km or 0) == r }} onchange="preview()">
+            <span>{{ 'alleen de plaats zelf' if r == 0 else '+ ' ~ r ~ ' km' }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Wat</h2>
+    <p class="help">Leeg laten = geen grens.</p>
+    <div class="row">
+      <label class="f">Min. slaapkamers<input type="number" id="min_bedrooms" min="1" max="10" value="{{ s.min_bedrooms or '' }}" oninput="preview()"></label>
+      <label class="f">Min. woonoppervlak (m²)<input type="number" id="min_living_area" min="1" step="5" value="{{ s.min_living_area or '' }}" oninput="preview()"></label>
+      <label class="f">Min. prijs (€)<input type="number" id="min_price" step="5000" value="{{ s.min_price or '' }}" oninput="preview()"></label>
+      <label class="f">Max. prijs (€)<input type="number" id="max_price" step="5000" value="{{ s.max_price or '' }}" oninput="preview()"></label>
+    </div>
+    <div style="margin-top:14px">
+      <div class="muted" style="font-size:13px; margin-bottom:4px">Type woning</div>
+      <div class="checks">
+        {% for key, label in types.items() %}
+          <label><input type="checkbox" name="type" value="{{ key }}" {{ 'checked' if key in s.object_types }} onchange="preview()"> {{ label }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div class="muted" style="font-size:13px; margin-bottom:6px">Energielabel (minimaal)</div>
+      <div class="radius">
+        <label><input type="radio" name="label" value="" {{ 'checked' if not s.min_energy_label }} onchange="preview()"><span>alle labels</span></label>
+        {% for l in labels if l not in ('E', 'F', 'G') %}
+          <label><input type="radio" name="label" value="{{ l }}" {{ 'checked' if s.min_energy_label == l }} onchange="preview()"><span>{{ l }}{% if l not in ('A+++++',) %} of beter{% endif %}</span></label>
+        {% endfor %}
+      </div>
+      <div class="checks" style="margin-top:8px">
+        <label><input type="checkbox" id="energy_unknown" {{ 'checked' if s.energy_unknown }} onchange="preview()"> Ook woningen zonder bekend energielabel (vaak nieuwbouw)</label>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Hoe vaak</h2>
+    <p class="help">Elke run kijkt alleen naar de nieuwste woningen (2 pagina's). Eén keer per nacht volgt een volledige run. Niet te vaak instellen: Funda blokkeert dan tijdelijk.</p>
+    <div class="row">
+      <label class="f">Elke … minuten nieuwe woningen ophalen
+        <select id="interval_minutes" onchange="preview()">
+          {% for m in [30, 45, 60, 90, 120] %}<option value="{{ m }}" {{ 'selected' if s.interval_minutes == m }}>{{ m }} minuten</option>{% endfor %}
+          {% if s.interval_minutes not in [30, 45, 60, 90, 120] %}<option value="{{ s.interval_minutes }}" selected>{{ s.interval_minutes }} minuten</option>{% endif %}
+        </select></label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="preview" id="preview"></div>
+    <div class="checks" style="margin: 14px 0">
+      <label><input type="checkbox" id="fetch_now" checked> Na opslaan meteen alles ophalen (volledige run)</label>
+    </div>
+    <div class="actions">
+      <button class="primary" type="button" onclick="save(this)">Opslaan</button>
+      {% if custom %}<button type="button" onclick="resetSearch(this)">Terug naar .env</button>{% endif %}
+      <span class="muted" style="font-size:13px">{% if custom %}Deze criteria gaan voor op de waarden in .env.{% else %}Nu actief: de waarden uit .env.{% endif %}</span>
+    </div>
+    <div class="msg" id="msg"></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let locs = {{ s.locations|tojson }};
+const unknown = {{ unknown|tojson }};
+
+function slug(t) { return t.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''); }
+function label(s) { return s.split('-').map(w => w.startsWith('ij') ? 'IJ' + w.slice(2) : w.charAt(0).toUpperCase() + w.slice(1)).join(' '); }
+
+function renderChips() {
+  const el = document.getElementById('chips');
+  el.innerHTML = '';
+  if (!locs.length) el.innerHTML = '<span class="muted" style="font-size:14px">Nog geen plaatsen gekozen</span>';
+  locs.forEach((l, i) => {
+    const c = document.createElement('span');
+    c.className = 'chip' + (unknown.includes(l) ? ' bad' : '');
+    c.innerHTML = `${label(l)} <button type="button" title="Verwijderen">×</button>`;
+    c.querySelector('button').onclick = () => { locs.splice(i, 1); renderChips(); preview(); };
+    el.appendChild(c);
+  });
+}
+function addLoc(name) {
+  const input = document.getElementById('newloc');
+  const parts = (name || input.value).split(',').map(slug).filter(Boolean);
+  parts.forEach(p => { if (!locs.includes(p)) locs.push(p); });
+  input.value = '';
+  renderChips(); preview();
+}
+function val(id) { const v = document.getElementById(id).value.trim(); return v === '' ? null : v; }
+function eur(n) { return '€ ' + Number(n).toLocaleString('nl-NL'); }
+function payload() {
+  return {
+    locations: locs,
+    radius_km: Number(document.querySelector('input[name=radius]:checked')?.value || 0),
+    min_bedrooms: val('min_bedrooms'), min_price: val('min_price'), max_price: val('max_price'),
+    min_living_area: val('min_living_area'),
+    object_types: [...document.querySelectorAll('input[name=type]:checked')].map(x => x.value),
+    min_energy_label: document.querySelector('input[name=label]:checked')?.value || null,
+    energy_unknown: document.getElementById('energy_unknown').checked,
+    interval_minutes: val('interval_minutes'),
+    fetch_now: document.getElementById('fetch_now').checked,
+  };
+}
+function preview() {
+  const p = payload();
+  const where = (p.locations.map(label).join(', ') || '—') + (p.radius_km ? ` + ${p.radius_km} km` : '');
+  const bits = [where];
+  if (p.min_bedrooms) bits.push(`≥ ${p.min_bedrooms} slaapkamers`);
+  if (p.min_living_area) bits.push(`≥ ${p.min_living_area} m²`);
+  if (p.min_price && p.max_price) bits.push(`${eur(p.min_price)} – ${eur(p.max_price)}`);
+  else if (p.max_price) bits.push(`max ${eur(p.max_price)}`);
+  else if (p.min_price) bits.push(`vanaf ${eur(p.min_price)}`);
+  const t = p.object_types.map(x => x === 'house' ? 'huizen' : 'appartementen').join(' en ');
+  bits.push(t || 'geen type gekozen');
+  if (p.min_energy_label) bits.push(`label ${p.min_energy_label}${p.min_energy_label === 'A+++++' ? '' : ' of beter'}${p.energy_unknown ? ' (of onbekend)' : ''}`);
+  document.getElementById('preview').innerHTML = '<b>Je zoekt:</b> ' + bits.join(' · ') + ` <span class="muted">· elke ${p.interval_minutes} min</span>`;
+}
+async function save(btn) {
+  const msg = document.getElementById('msg');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Opslaan…';
+  const r = await fetch('/api/zoekopdracht', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload())});
+  const j = await r.json();
+  btn.disabled = false;
+  if (r.ok) {
+    msg.className = 'msg ok'; msg.textContent = '✓ ' + j.message;
+    document.getElementById('search-desc').textContent = j.search;
+  }
+  else { msg.className = 'msg err'; msg.textContent = '✗ ' + (j.detail || 'Opslaan mislukt'); }
+}
+async function resetSearch(btn) {
+  if (!confirm('Alle criteria terugzetten naar de waarden uit .env?')) return;
+  btn.disabled = true;
+  await fetch('/api/zoekopdracht/reset', {method: 'POST'});
+  location.reload();
+}
+renderChips(); preview();
+</script>
+{% endblock %}

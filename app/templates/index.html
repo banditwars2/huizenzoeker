@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+  form.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; background: var(--panel);
+                 border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+  form.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+  form.filters input, form.filters select { font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+                 border-radius: 8px; background: var(--bg); color: var(--ink); min-width: 0; }
+  form.filters input[type=number] { width: 110px; }
+  form.filters .check { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); padding-bottom: 7px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .tabs a { text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; }
+  .tabs a.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .tabs a.on .muted { color: inherit; opacity: .75; }
+  .tabs .count { margin-left: auto; color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+  details.filterbox > summary { display: none; }
+  details.filterbox > summary::-webkit-details-marker { display: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+          display: flex; flex-direction: column; }
+  .card.offline { opacity: .6; }
+  .photo { position: relative; aspect-ratio: 3/2; background: var(--line); display: block; }
+  .photo img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo .noimg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 42px; }
+  .badges { position: absolute; z-index: 2; top: 8px; left: 8px; display: flex; gap: 5px; flex-wrap: wrap; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.7); color: #fff; }
+  .badge.new { background: #1f5f4a; } .badge.drop { background: #2f7d4f; } .badge.bid { background: #b5541c; }
+  .badge.off { background: #555; } .badge.sold { background: #b3261e; }
+  .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .price { font-size: 20px; font-weight: 700; }
+  .price small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .addr { font-weight: 600; text-decoration: none; }
+  .addr:hover { text-decoration: underline; }
+  .loc { color: var(--muted); font-size: 13px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+  .label { display: inline-block; min-width: 22px; text-align: center; border-radius: 4px; padding: 0 5px; font-weight: 700; color: #fff; font-size: 12px; }
+  .lA { background: #00843d; } .lB { background: #4cae3b; } .lC { background: #b5c21a; color: #222; }
+  .lD { background: #f2c500; color: #222; } .lE { background: #f39200; } .lF { background: #e3521a; } .lG { background: #c8102e; }
+  .travel { font-size: 14px; }
+  .vve { font-size: 13px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .actions { display: flex; gap: 6px; margin-top: auto; padding-top: 8px; align-items: center; }
+  .actions button { padding: 4px 10px; }
+  .actions .fav.on { color: var(--star); border-color: var(--star); }
+  .actions .seen { margin-left: auto; font-size: 12px; color: var(--muted); }
+  textarea.note { width: 100%; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 8px;
+                  background: var(--bg); color: var(--ink); padding: 6px 8px; resize: vertical; min-height: 34px; display: none; }
+  textarea.note.show { display: block; }
+  .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+
+  /* ---- telefoon ---- */
+  @media (max-width: 700px) {
+    .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px 10px; padding: 0 12px; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs a { white-space: nowrap; padding: 7px 12px; }
+    .tabs .count { display: none; }
+    details.filterbox { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; }
+    details.filterbox > summary { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
+                                 font-weight: 600; cursor: pointer; list-style: none; }
+    details.filterbox > summary::after { content: "▾"; color: var(--muted); }
+    details.filterbox[open] > summary::after { content: "▴"; }
+    details.filterbox form.filters { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius);
+                                     margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    form.filters label { min-width: 0; }
+    form.filters input:not([type=checkbox]), form.filters select { width: 100%; min-width: 0; }
+    form.filters .check { justify-content: flex-start; font-size: 15px; }
+    form.filters .check input { width: 20px; height: 20px; flex: none; margin: 0; }
+    form.filters label:first-of-type, form.filters label:nth-of-type(2) { grid-column: 1 / -1; }
+    form.filters .check { grid-column: 1 / -1; padding-bottom: 0; }
+    form.filters button, form.filters .btn { padding: 10px; text-align: center; }
+    .grid { gap: 12px; }
+    .body { padding: 12px; }
+    .actions button { padding: 9px 14px; font-size: 16px; }
+    .price { font-size: 19px; }
+  }
+</style>
+{% endblock %}
+{% block main %}
+{% set c = status.counts %}
+<div class="tabs">
+  {% for key, label in [("actief","Te koop"),("favorieten","★ Favorieten"),("verkocht","Verkocht"),("verborgen","Verborgen")] %}
+    <a href="?toon={{ key }}" class="{{ 'on' if f.toon == key }}">{{ label }} <span class="muted">{{ c.get(key, 0) }}</span></a>
+  {% endfor %}
+  <span class="count">{{ rows|length }} woningen{% if rows|length == 500 %} (max){% endif %}</span>
+</div>
+
+<details class="filterbox" id="filterbox" open>
+<summary>Filters &amp; sorteren{% if active_filters %} <span class="muted" style="font-weight:400">({{ active_filters }} actief)</span>{% endif %}</summary>
+<form class="filters" method="get">
+  <input type="hidden" name="toon" value="{{ f.toon }}">
+  <label>Zoeken<input type="text" name="q" value="{{ f.q }}" placeholder="straat, postcode, wijk"></label>
+  <label>Plaats
+    <select name="plaats"><option value="">alle plaatsen</option>
+      {% for city in cities %}<option {{ 'selected' if f.plaats == city }}>{{ city }}</option>{% endfor %}
+    </select></label>
+  <label>Min. slaapkamers<input type="number" name="slpk" min="1" value="{{ f.slpk }}" placeholder="4"></label>
+  <label>Min. prijs<input type="number" name="min" step="5000" value="{{ f.min }}"></label>
+  <label>Max. prijs<input type="number" name="max" step="5000" value="{{ f.max }}"></label>
+  <label>Min. m² wonen<input type="number" name="m2" value="{{ f.m2 }}"></label>
+  <label>Min. perceel<input type="number" name="perceel" value="{{ f.perceel }}"></label>
+  <label>Type
+    <select name="type"><option value="">alles</option>
+      <option value="house" {{ 'selected' if f.type == 'house' }}>huis</option>
+      <option value="apartment" {{ 'selected' if f.type == 'apartment' }}>appartement</option>
+    </select></label>
+  <label>Energielabel
+    <select name="label"><option value="">alle labels</option>
+      {% for l in labels if l not in ('E', 'F', 'G') %}
+        <option value="{{ l }}" {{ 'selected' if f.label|upper == l }}>{{ l }}{% if l != 'A+++++' %} of beter{% endif %}</option>
+      {% endfor %}
+    </select></label>
+  <label>Sorteren
+    <select name="sort">
+      {% for key, label in [("nieuw","Nieuwste eerst"),("prijs_op","Prijs laag → hoog"),("prijs_af","Prijs hoog → laag"),("m2prijs","€/m² laag → hoog"),("m2","Grootste woonoppervlak"),("perceel","Grootste perceel"),("slpk","Meeste slaapkamers"),("fiets","Kortste fietstijd naar CS"),("ov","Kortste OV-tijd naar CS")] %}
+        <option value="{{ key }}" {{ 'selected' if f.sort == key }}>{{ label }}</option>
+      {% endfor %}
+    </select></label>
+  <label class="check"><input type="checkbox" name="status" value="beschikbaar" {{ 'checked' if f.status }}> geen “onder bod”</label>
+  <label class="check"><input type="checkbox" name="nieuw" value="1" {{ 'checked' if f.nieuw }}> nieuw op Funda (3 dagen)</label>
+  <label class="check"><input type="checkbox" name="vov" value="1" {{ 'checked' if f.vov }}> ook verkocht o.v.</label>
+  <label class="check"><input type="checkbox" name="zonderlabel" value="1" {{ 'checked' if f.zonderlabel }}> bij labelfilter: ook woningen zonder energielabel</label>
+  <button class="primary" type="submit">Filter</button>
+  <a class="btn" href="?toon={{ f.toon }}" style="text-decoration:none">Wis</a>
+</form>
+</details>
+
+{% if not rows %}
+  <div class="empty">
+    {% if not status.last_ok %}Nog geen woningen opgehaald. De eerste run start ongeveer 10 seconden na het opstarten.
+    {% elif f.toon == 'verkocht' and not f.q %}Nog geen verkochte woningen bekend. Verdwijnt een woning uit de zoekresultaten,
+      dan kijkt de app op Funda of hij echt verkocht is; dat gebeurt per run voor een paar woningen.
+    {% else %}Geen woningen met deze filters.{% endif %}
+  </div>
+{% endif %}
+
+<div class="grid">
+{% for r in rows %}
+  {% set img = photo_url(r.photo_id) %}
+  <article class="card {{ 'offline' if not r.active }}" data-id="{{ r.id }}">
+    <a class="photo" href="{{ r.url }}" target="_blank" rel="noopener">
+      <span class="noimg">🏠</span>
+      {% if img %}<img src="{{ img }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+      <span class="badges">
+        {% if r.is_new %}<span class="badge new">Nieuw</span>{% endif %}
+        {% if r.dropped %}<span class="badge drop">−{{ r.dropped|euro }}</span>{% endif %}
+        {% if r.status == 'negotiations' %}<span class="badge bid">Onder bod</span>{% endif %}
+        {% if r.status == 'sold_under_reservation' %}<span class="badge sold">Verkocht o.v.</span>{% endif %}
+        {% if not r.active %}<span class="badge {{ 'sold' if r.gone_reason == 'sold' else 'off' }}">{{ 'Verkocht' if r.gone_reason == 'sold' else 'Offline' }}</span>{% endif %}
+      </span>
+    </a>
+    <div class="body">
+      <div class="price">{{ r.price|euro }} <small>{{ (r.price_condition or '')|replace('_', ' ') }}{% if r.price_m2 %} · {{ r.price_m2|euro }}/m²{% endif %}</small></div>
+      <a class="addr" href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+      <div class="loc">{{ r.postcode or '' }} {{ r.city or '' }}{% if r.neighbourhood %} · {{ r.neighbourhood }}{% endif %}</div>
+      <div class="facts">
+        <span>🛏 {{ r.bedrooms if r.bedrooms is not none else '?' }} slpk</span>
+        {% if r.rooms %}<span>{{ r.rooms }} kamers</span>{% endif %}
+        {% if r.living_area %}<span>📐 {{ r.living_area }} m²</span>{% endif %}
+        {% if r.plot_area %}<span>🌳 {{ r.plot_area }} m²</span>{% endif %}
+        {% if r.energy_label %}<span class="label l{{ r.energy_label[:1] }}">{{ r.energy_label }}</span>{% endif %}
+        {% if r.vve_text %}<span class="vve" title="{{ r.vve_title or 'Vereniging van Eigenaren' }}">🏢 {{ r.vve_text }}</span>{% endif %}
+        {% if r.object_type and r.object_type != 'house' %}<span class="muted">{{ TYPE_NL.get(r.object_type, r.object_type) }}</span>{% endif %}
+        {% if r.construction == 'new' %}<span class="muted">nieuwbouw</span>{% endif %}
+      </div>
+      {% if r.bike_text %}<div class="travel">{{ r.bike_text }}</div>{% endif %}
+      {% if r.ov_text %}<div class="travel">{{ r.ov_text }}</div>{% endif %}
+      {% if r.gone_reason == 'sold' %}<div class="loc"><b>Verkocht</b>{% if r.sold_date %} op {{ r.sold_date }}{% endif %}{% if r.published_at %} · stond op Funda sinds {{ r.published_at|dag }}{% endif %}</div>{% endif %}
+      {% if r.broker %}<div class="loc">{{ r.broker }}</div>{% endif %}
+      <textarea class="note {{ 'show' if r.note }}" placeholder="Notitie (bijv. bezichtiging, indruk)…" onchange="saveNote(this)">{{ r.note or '' }}</textarea>
+      <div class="actions">
+        <button class="fav {{ 'on' if r.favorite }}" onclick="toggle(this, 'favoriet')" title="Favoriet">★</button>
+        <button onclick="this.closest('.card').querySelector('.note').classList.toggle('show')" title="Notitie">✎</button>
+        <button onclick="toggle(this, 'verberg')" title="{{ 'Terugzetten' if r.hidden else 'Verbergen' }}">{{ '↺' if r.hidden else '✕' }}</button>
+        <span class="seen" title="door de app eerst gezien {{ r.first_seen|local }}">{% if r.published_at %}op Funda sinds {{ r.published_at|dag }}{% else %}{{ r.first_seen|ago }}{% endif %}</span>
+      </div>
+    </div>
+  </article>
+{% endfor %}
+</div>
+<p class="muted" style="font-size:12px; margin-top:18px">Reistijden: fiets via <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">routing.openstreetmap.de</a>,
+  OV via <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">databronnen</a>),
+  op een dinsdag om 08:00. Kaartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bijdragers</a>.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+// op de telefoon de filters standaard inklappen
+if (window.matchMedia('(max-width: 700px)').matches) document.getElementById('filterbox').open = false;
+
+async function post(id, what, body) {
+  const r = await fetch(`/api/listings/${encodeURIComponent(id)}/${what}`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) alert('Opslaan mislukt');
+  return r.ok;
+}
+async function toggle(btn, what) {
+  const card = btn.closest('.card');
+  if (what === 'favoriet') {
+    const on = !btn.classList.contains('on');
+    if (await post(card.dataset.id, what, {value: on})) btn.classList.toggle('on', on);
+  } else {
+    const hide = btn.textContent.trim() === '✕';
+    if (await post(card.dataset.id, what, {value: hide})) card.remove();
+  }
+}
+async function saveNote(el) {
+  await post(el.closest('.card').dataset.id, 'notitie', {text: el.value});
+}
+</script>
+{% endblock %}

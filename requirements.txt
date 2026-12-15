@@ -1,0 +1,6 @@
+pyfunda==3.1.5
+curl-cffi==0.17.1        # nieuw genoeg om als recente Chrome door Akamai te komen
+tls-client==1.0.1        # 2.x breekt pyfunda (TLSClientExeption hernoemd)
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+jinja2==3.1.6
