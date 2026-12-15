@@ -3,22 +3,6 @@
 Verzamelt koopwoningen van Funda die passen bij je eigen zoekopdracht, houdt prijswijzigingen en status (onder bod / verdwenen) bij en stuurt meldingen
 via Telegram. Draait als één container met een SQLite-database.
 
-## Installeren op de NAS
-
-```bash
-# map kopiëren naar de NAS, bijvoorbeeld:
-cd /pad/naar/huizenzoeker
-
-cp .env.example .env
-nano .env                         # zoekgebied, max. prijs, Telegram
-
-mkdir -p data && sudo chown 1000:1000 data   # container draait als uid 1000, niet als root
-docker compose up -d --build
-docker logs -f huizenzoeker       # eerste run start na ~10 seconden
-```
-
-Open daarna `http://<nas-ip>:8090`.
-
 ## Wat zit erin
 
 | Pagina | Wat |
